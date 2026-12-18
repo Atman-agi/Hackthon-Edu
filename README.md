@@ -68,7 +68,7 @@ npx wrangler deploy
 - Root directory：仓库根目录（留空）
 - Build command：`npm run cf:build`
 - Deploy command：`npx wrangler deploy`
-- 非生产分支 deploy command：`npx wrangler versions upload`
+- Preview command（可选）：`npx wrangler versions upload`
 - Node.js 版本：建议 22（构建环境变量可设置 `NODE_VERSION=22`）
 - 构建完成后，在 Worker 的 Settings → Variables and Secrets 中添加 Secret：`DEEPSEEK_API_KEY`
 
