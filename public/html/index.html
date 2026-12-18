@@ -1,10 +1,54 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ClassCanvas · 教学设计工作台</title><link rel="stylesheet" href="/css/base.css"><script type="module" src="/js/workbench.js"></script></head>
-<body>
-<header><a href="/">ClassCanvas</a><span>主动教学设计工作台</span><nav aria-label="工作台导航"><a href="#overview">总览</a><a href="#materials">教学材料</a><a href="#history">历史</a><a href="#export">导出</a></nav></header>
-<main><section class="hero" id="overview"><small>TEACHING DESIGN STUDIO</small><h1 id="topic">让单元目标成为每周的行动</h1><p id="stage">正在载入工作台…</p><progress id="progress" max="1" value="0" aria-label="已生成阶段"></progress><div class="actions"><button id="generate" disabled>生成下一阶段</button><button id="simulate" class="secondary" disabled>模拟推进一周</button></div></section>
-<div class="layout"><aside><section class="panel"><h2>教学意图</h2><form id="intent"><label>学科<input name="subject" required maxlength="80"></label><label>学段<input name="grade" required maxlength="80"></label><label>单元主题<input name="topic" required maxlength="120"></label><label>总目标<textarea name="goals" required maxlength="2000"></textarea></label><label>周期（周）<input name="weeks" type="number" required min="1" max="52"></label><label>难度<input name="difficulty" maxlength="100"></label><label>风格<input name="style" maxlength="100"></label><label>特殊约束<textarea name="constraints" maxlength="1000"></textarea></label><label class="check"><input type="checkbox" name="automatic"> 按周自动生成</label><button>保存意图</button></form></section><section class="panel"><h2>学情反馈</h2><form id="feedback"><label>实际进度、误解或需调整的任务<textarea name="feedback" required maxlength="2000"></textarea></label><button>提交并重规划</button></form></section></aside>
-<div><p id="message" role="status"></p><section class="panel"><h2>Agent 工作记录</h2><p id="next"></p><ol id="steps" aria-live="polite"></ol></section><section class="panel" id="materials"><div class="section-head"><h2>教学材料</h2><label>材料类型<select id="filter"><option>全部</option><option>知识结构</option><option>课件大纲</option><option>活动设计</option><option>练习清单</option></select></label></div><div id="cards"></div></section><section class="panel" id="history"><h2>历史任务</h2><ol id="events"></ol></section><section class="panel" id="export"><h2>导出教学设计</h2><div class="actions"><button data-format="md">Markdown</button><button data-format="json">JSON</button><button data-format="txt">纯文本</button><button data-format="pptx">PPTX</button><button id="reset-demo" class="secondary">新建演示单元</button></div></section></div></div></main>
-<dialog id="editor"><form id="revision"><h2>编辑教学材料</h2><label>标题<input name="title" required maxlength="180"></label><div id="fields"></div><div class="actions"><button>保存修改</button><button type="button" class="secondary" id="close-editor">取消</button></div></form></dialog>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ClassCanvas · 教学工作台</title>
+    <link rel="stylesheet" href="/css/base.css?v=2" />
+    <script type="module" src="/js/workbench.js?v=2"></script>
+  </head>
+  <body>
+    <aside id="side">
+      <strong class="brand"
+        ><svg width="33" height="33" viewBox="0 0 36 36">
+          <path
+            fill="#315df6"
+            d="M2 9 18 1l16 8-16 8zM2 14l16 8 16-8v7l-16 8-16-8z"
+          />
+          <path fill="#80aaff" d="M2 25l16 8 16-8-16 11z" /></svg
+        >ClassCanvas</strong
+      >
+      <button data-go="new" class="primary" data-icon="plus">新建单元</button>
+      <nav>
+        <small>工作空间</small
+        ><button data-go="home" data-icon="home">教学工作台</button
+        ><button data-go="units" data-icon="layers">我的单元</button
+        ><button data-go="library" data-icon="folder">教学材料</button
+        ><button data-go="history" data-icon="clock">活动记录</button>
+      </nav>
+      <small>最近单元</small>
+      <div id="recent"></div>
+      <footer>
+        <button data-go="help" data-icon="help">使用指南</button
+        ><button data-go="settings" data-icon="settings">偏好设置</button
+        ><button data-go="settings" id="profile"></button>
+      </footer>
+    </aside>
+    <div id="shade" data-go="menu"></div>
+    <header>
+      <button data-go="menu" data-icon="menu" aria-label="导航"></button
+      ><span>我的空间</span><b> / </b><strong id="crumb">教学工作台</strong
+      ><button data-go="search" data-icon="search">
+        搜索或执行命令 <kbd>Ctrl K</kbd></button
+      ><button
+        data-go="history"
+        data-icon="clock"
+        aria-label="活动记录"
+      ></button
+      ><button data-go="export" data-icon="download">导出</button>
+    </header>
+    <main id="app" aria-live="polite">正在加载单元…</main>
+    <dialog id="panel"></dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>
