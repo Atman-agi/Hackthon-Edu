@@ -758,31 +758,12 @@ input[type="checkbox"] {
   header {
     height: 58px;
     gap: 6px;
+    white-space: nowrap;
   }
   header span,
   header b,
   kbd {
     display: none;
-  }
-  header [data-go="search"] {
-    font-size: 0;
-    gap: 0;
-  }
-  .hero {
-    background-image:
-      linear-gradient(90deg, #204bbfef 0%, #2864deb5 66%, #2864de40 100%),
-      url(/lake.svg);
-    background-position:
-      center,
-      78% center;
-  }
-  .hero h1,
-  .hero p {
-    width: 100%;
-    max-width: min(100%, 370px);
-  }
-  header {
-    white-space: nowrap;
   }
   header strong {
     white-space: nowrap;
@@ -790,35 +771,21 @@ input[type="checkbox"] {
     letter-spacing: -0.25px;
   }
   header [data-go="search"] {
+    margin-left: auto;
     width: 36px;
     height: 36px;
     font-size: 0;
+    gap: 0;
     padding: 8px;
     flex: none;
   }
-  header [data-go="search"] svg {
+  header [data-go="search"] svg,
+  header [data-go="export"] svg {
     width: 18px;
   }
   header [data-go="export"] {
     font-size: 0;
     padding: 8px;
-  }
-  header [data-go="export"] svg {
-    width: 18px;
-  }
-  .tabs {
-    scrollbar-width: thin;
-  }
-  .tabs button {
-    white-space: nowrap;
-  }
-  header span,
-  header b,
-  kbd {
-    display: none;
-  }
-  header [data-go="search"] {
-    margin-left: auto;
   }
   .hero {
     padding: 22px;
@@ -855,6 +822,10 @@ input[type="checkbox"] {
   .tabs {
     gap: 17px;
     font-size: 13px;
+    scrollbar-width: thin;
+  }
+  .tabs button {
+    white-space: nowrap;
   }
   .grid {
     grid-template-columns: 1fr;
@@ -872,5 +843,391 @@ input[type="checkbox"] {
   }
   .page h1 {
     font-size: 22px;
+  }
+}
+
+.chatbox {
+  background: #fff;
+  border: 1px solid #dfe5f0;
+  border-radius: 17px;
+  padding: 20px 22px;
+  margin: 18px 0 23px;
+  box-shadow: 0 5px 18px #203f8109;
+}
+.chathead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 0 15px;
+  border-bottom: 1px solid #edf0f6;
+}
+.chatavatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: #e9efff;
+  color: #315fed;
+  flex: none;
+}
+.chathead > div {
+  display: grid;
+  gap: 1px;
+}
+.chathead > div small {
+  color: #78859b;
+}
+.model-pill {
+  margin-left: auto;
+  padding: 4px 8px;
+  border: 1px solid #e2e8f2;
+  border-radius: 6px;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  color: #718099;
+  white-space: nowrap;
+}
+.chatmessages {
+  min-height: 154px;
+  max-height: 410px;
+  overflow: auto;
+  padding: 14px 4px 3px;
+  scroll-behavior: smooth;
+}
+.chat-welcome {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 0 12px;
+  padding: 3px 0 9px;
+}
+.welcome-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #eff3ff;
+  color: #315fed;
+  display: grid;
+  place-items: center;
+}
+.chat-welcome h2 {
+  font-size: 15px;
+  margin: 1px 0 3px;
+}
+.chat-welcome p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.chat-suggestions {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.chat-suggestions button {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 10px 11px;
+  border: 1px solid #e8ecf4;
+  border-radius: 10px;
+  font-size: 12px;
+  color: #495a76;
+  min-height: 42px;
+}
+.chat-suggestions button:hover {
+  border-color: #bfcfff;
+  background: #f6f8ff;
+}
+.chat-suggestions button span {
+  color: #5275e4;
+  display: grid;
+}
+.chat-suggestions button span svg,
+.chat-suggestions button > svg {
+  width: 15px;
+  height: 15px;
+}
+.chat-suggestions button > svg {
+  margin-left: auto;
+  color: #9daac0;
+}
+.message {
+  max-width: min(88%, 760px);
+  padding: 12px 14px;
+  margin: 0 0 12px;
+  border-radius: 12px;
+}
+.from-agent {
+  background: #f5f7fb;
+  border: 1px solid #edf0f5;
+  margin-right: auto;
+}
+.from-user {
+  background: #edf3ff;
+  border: 1px solid #e1eaff;
+  margin-left: auto;
+}
+.message-label {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  color: #42526d;
+  font-size: 12px;
+  font-weight: 650;
+  margin-bottom: 5px;
+}
+.message-label time {
+  font-weight: 400;
+  color: #8d99aa;
+  font-size: 11px;
+}
+.message-copy {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  color: #28364c;
+}
+.attachment-list,
+.pending-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 9px;
+}
+.file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  background: white;
+  border: 1px solid #e3e8f1;
+  border-radius: 8px;
+  padding: 5px 8px;
+  color: #53627a;
+  font-size: 12px;
+}
+.file-chip > svg {
+  width: 15px;
+  height: 15px;
+  color: #5e79cf;
+}
+.file-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-chip button {
+  padding: 0 3px;
+  color: #76839a;
+}
+.quick-prompts {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+}
+.quick-prompts button {
+  border: 1px solid #dce5fa;
+  background: white;
+  border-radius: 8px;
+  color: #3e5fb6;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+.quick-prompts button svg {
+  width: 14px;
+  height: 14px;
+}
+.composer {
+  border: 1px solid #dbe2ee;
+  border-radius: 13px;
+  padding: 8px;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  box-shadow: 0 2px 8px #172c5908;
+}
+.composer:focus-within {
+  border-color: #9eb7ff;
+  box-shadow: 0 0 0 3px #eaf0ff;
+}
+.composer textarea {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  resize: none;
+  flex: 1;
+  min-height: 42px;
+  max-height: 140px;
+  padding: 9px 5px !important;
+  margin: 0 !important;
+  background: transparent;
+  line-height: 1.55;
+}
+.composer textarea:focus-visible {
+  outline: 0;
+}
+.attach-button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 8px 9px;
+  border-radius: 8px;
+  color: #596983;
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.attach-button:hover {
+  background: #f1f4fb;
+  color: #315fed;
+}
+.attach-button svg {
+  width: 17px;
+  height: 17px;
+}
+.send-button {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 10px;
+  background: #315fed;
+  color: white;
+  flex: none;
+}
+.send-button:hover {
+  background: #214bd2;
+  color: white;
+}
+.send-button:disabled {
+  opacity: 0.5;
+}
+.pending-files {
+  margin: 0 0 8px;
+}
+.composer-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 2px 0;
+  color: #8a96a9;
+  font-size: 11px;
+}
+.composer-foot kbd {
+  font-size: 10px;
+  white-space: nowrap;
+}
+.chat-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #65738d;
+  font-size: 13px;
+  padding: 8px;
+}
+.typing-dots {
+  display: flex;
+  gap: 3px;
+}
+.typing-dots i {
+  width: 5px;
+  height: 5px;
+  background: #5477e8;
+  border-radius: 50%;
+  animation: typing 1s infinite alternate;
+}
+.typing-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.typing-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes typing {
+  to {
+    opacity: 0.25;
+    transform: translateY(-3px);
+  }
+}
+.file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.attach-button:focus-within {
+  outline: 3px solid #8db3ff;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+@media (max-width: 760px) {
+  .chatbox {
+    padding: 14px;
+    margin: 14px 0 18px;
+  }
+  .chathead {
+    gap: 9px;
+  }
+  .chathead > div small {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .model-pill {
+    font-size: 9px;
+    padding: 3px 5px;
+  }
+  .chatmessages {
+    min-height: 170px;
+    max-height: 52dvh;
+    padding-inline: 0;
+  }
+  .chat-welcome {
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 0 8px;
+  }
+  .welcome-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .chat-welcome h2 {
+    font-size: 14px;
+  }
+  .chat-welcome p {
+    font-size: 12px;
+  }
+  .chat-suggestions {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .chat-suggestions button {
+    min-height: 38px;
+    padding: 8px;
+  }
+  .message {
+    max-width: 96%;
+    padding: 10px 11px;
+  }
+  .composer {
+    gap: 3px;
+    padding: 5px;
+  }
+  .attach-button {
+    padding: 8px 6px;
+  }
+  .attach-button span {
+    display: none;
+  }
+  .composer textarea {
+    font-size: 14px;
+  }
+  .composer-foot {
+    font-size: 10px;
+  }
+  .composer-foot kbd {
+    display: none;
   }
 }

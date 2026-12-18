@@ -1,3 +1,4 @@
+import { chatPanel } from "./chat.js?v=4";
 import { esc as e, icon, types, badge } from "./common/utils.js";
 export const button = (go, label, style = "", symbol = "") =>
   `<button type="button" data-go="${go}" class="${style}">${symbol ? icon(symbol) : ""}${e(label)}</button>`;
@@ -134,7 +135,7 @@ export function roadmap({ progress: p, intent: t, artifacts }) {
 export function dashboard(state, cards, view) {
   const { intent: t, progress: p, events } = state,
     complete = p.completed === p.total;
-  return `<section class="hero"><div class="row"><span>${e(t.subject)}</span>${e(t.grade)}　·　${t.weeks} 周单元　·　${e(t.style || "自主设计")}</div><h1>${e(t.topic)}</h1><p>${e(t.goals.slice(0, 85))}${t.goals.length > 85 ? "…" : ""}</p><div class="tools">${complete ? button("export", "导出单元", "", "download") : button("generate", "生成第 " + p.week + " 周", "", "spark")}${button("intent", "编辑意图", "", "edit")}</div></section>
+  return `<section class="hero"><div class="row"><span>${e(t.subject)}</span>${e(t.grade)}　·　${t.weeks} 周单元　·　${e(t.style || "自主设计")}</div><h1>${e(t.topic)}</h1><p>${e(t.goals.slice(0, 85))}${t.goals.length > 85 ? "…" : ""}</p><div class="tools">${complete ? button("export", "导出单元", "", "download") : button("generate", "生成第 " + p.week + " 周", "", "spark")}${button("intent", "编辑意图", "", "edit")}</div></section>${chatPanel(state)}
  <div class="columns"><div>${materials(cards, view, false)}<section class="box"><div class="between"><h2>最近动态</h2>${button("history", "查看全部", "link")}</div>${history(events.slice(0, 3))}</section></div>
  <div>${roadmap(state)}<section class="box agent"><h2 class="row">${icon("spark")}智能备课助手</h2><p>${complete ? "单元材料已生成，可以逐项确认，或进入课件放映。" : cards[0]?.sample ? "先预览左侧的水循环示例，或编辑意图换成你的单元。生成第一周后，就能根据课堂反馈调整后续设计。" : e(p.nextTask || t.goals)}</p>${button("feedback", "反馈学情", "", "chat")}</section>${complete ? "" : button("simulate", "模拟推进一周", "link", "play")}</div></div>`;
 }

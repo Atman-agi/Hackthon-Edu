@@ -8,7 +8,7 @@ import {
   dashboard,
   samples,
   matches,
-} from "./cards.js";
+} from "./cards.js?v=4";
 import {
   show,
   form,
@@ -43,6 +43,7 @@ let state,
   slide = 0,
   busy = false,
   timer;
+let pendingFiles = [];
 const view = { grid: localStorage.ccLayout === "grid" };
 const clear = () =>
   Object.assign(view, { type: "", week: 0, query: "", status: "" });
@@ -51,8 +52,90 @@ for (const b of document.querySelectorAll("[data-icon]"))
   b.insertAdjacentHTML("afterbegin", icon(b.dataset.icon));
 function notify(text) {
   clearTimeout(timer);
-  $("toast").textContent = text;
-  timer = setTimeout(() => ($("toast").textContent = ""), 3500);
+  const toast = document.getElementById("toast");
+  if (!toast) return;
+  toast.textContent = text;
+  timer = setTimeout(() => (toast.textContent = ""), 3500);
+}
+function showPendingFiles() {
+  const holder = $("pending-files");
+  if (!holder) return;
+  holder.innerHTML = pendingFiles
+    .map(
+      (file, i) =>
+        `<span class="file-chip">${icon(fileIcon(file.type))}<span>${e(file.name)}</span><button type="button" data-go="removefile:${i}" aria-label="移除附件">×</button></span>`,
+    )
+    .join("");
+}
+function fileIcon(mime) {
+  return mime?.startsWith("image/")
+    ? "activity"
+    : mime === "application/pdf"
+      ? "paper"
+      : "book";
+}
+function normalizeFile(file) {
+  if (file.type) return file;
+  const ext = file.name.split(".").pop().toLowerCase();
+  const types = {
+    pdf: "application/pdf",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    txt: "text/plain",
+    md: "text/markdown",
+    csv: "text/csv",
+    png: "image/png",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    webp: "image/webp",
+  };
+  return new File([file], file.name, {
+    type: types[ext] || "application/octet-stream",
+  });
+}
+async function encodeFile(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(
+      ...bytes.subarray(i, Math.min(i + 0x8000, bytes.length)),
+    );
+  return { name: file.name, mime: file.type, data: btoa(binary) };
+}
+async function sendChat(form) {
+  const input = $("chat-input"),
+    message = input.value.trim();
+  if (!message && !pendingFiles.length) return;
+  if (pendingFiles.length > 4) {
+    notify("一次最多上传 4 个文件");
+    return;
+  }
+  const files = pendingFiles.slice(),
+    submit = form.querySelector(".send-button"),
+    status = document.createElement("div");
+  submit.disabled = true;
+  submit.setAttribute("aria-label", "Agent 正在分析");
+  status.className = "chat-status";
+  status.innerHTML = `<span class="typing-dots"><i></i><i></i><i></i></span> 正在阅读资料并思考…`;
+  $("chatmessages").append(status);
+  $("chatmessages").scrollTop = $("chatmessages").scrollHeight;
+  try {
+    const encoded = await Promise.all(files.map(encodeFile));
+    const response = await request("chat", { message, files: encoded });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "对话暂不可用");
+    pendingFiles = [];
+    view.scrollChat = true;
+    accept(result.state);
+    notify(
+      result.actions?.length ? result.actions.join(" · ") : "Agent 已回复",
+    );
+  } finally {
+    status.remove();
+    if (submit) {
+      submit.disabled = false;
+      submit.removeAttribute("aria-label");
+    }
+  }
 }
 function remember(id, t, completed) {
   const saved = JSON.parse(localStorage.ccUnits || "[]");
@@ -75,6 +158,13 @@ function accept(next) {
   if (!view.week && state.progress.completed > 1 && page === "home")
     view.week = state.progress.completed;
   render();
+  if (view.scrollChat) {
+    view.scrollChat = false;
+    requestAnimationFrame(() => {
+      const messages = $("chatmessages");
+      if (messages) messages.scrollTop = messages.scrollHeight;
+    });
+  }
 }
 const cards = () =>
   !state.artifacts.length &&
@@ -227,6 +317,20 @@ function action(go, b) {
   }
   document.body.classList.remove("open");
   if (k === "retry") return location.reload();
+  if (k === "ask") {
+    const input = $("chat-input");
+    if (input) {
+      input.value = decodeURIComponent(x);
+      input.focus();
+      input.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+    return;
+  }
+  if (k === "removefile") {
+    pendingFiles.splice(i, 1);
+    showPendingFiles();
+    return;
+  }
   if (k === "close") return panel.close();
   if (!state) return;
   if (Object.hasOwn(pages, k)) return navigate(k);
@@ -364,6 +468,12 @@ document.addEventListener("click", (ev) => {
 panel.oncancel = (ev) => {
   if (busy) ev.preventDefault();
 };
+document.addEventListener("submit", (ev) => {
+  if (ev.target.id === "chat-form") {
+    ev.preventDefault();
+    run(() => sendChat(ev.target));
+  }
+});
 panel.onsubmit = (ev) => {
   ev.preventDefault();
   const f = ev.target,
@@ -411,6 +521,45 @@ panel.onsubmit = (ev) => {
 };
 document.onchange = (ev) => {
   const f = ev.target;
+  if (f.id === "chat-files") {
+    const selected = [...f.files].map(normalizeFile);
+    const next = [...pendingFiles];
+    for (const file of selected) {
+      const image = file.type.startsWith("image/");
+      if (
+        ![
+          "application/pdf",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "text/plain",
+          "text/markdown",
+          "text/csv",
+          "image/png",
+          "image/jpeg",
+          "image/webp",
+        ].includes(file.type)
+      ) {
+        notify(`暂不支持 ${file.name}，请查看支持的文件格式`);
+        continue;
+      }
+      if (file.size > (image ? 2 : 5) * 1024 * 1024) {
+        notify(`${file.name} 超出大小限制`);
+        continue;
+      }
+      if (
+        next.length >= 4 ||
+        next.reduce((sum, item) => sum + item.size, 0) + file.size >
+          8 * 1024 * 1024
+      ) {
+        notify("最多 4 个附件，合计不超过 8 MB");
+        break;
+      }
+      next.push(file);
+    }
+    pendingFiles = next;
+    showPendingFiles();
+    f.value = "";
+    return;
+  }
   if (f.id === "week" || f.id === "status") {
     view[f.id] = f.id === "week" ? Number(f.value) : f.value;
     render();
@@ -433,6 +582,15 @@ document.onkeydown = (ev) => {
     if (!panel.open) run(() => action("search"));
   }
   if (ev.key === "Escape") document.body.classList.remove("open");
+  if (
+    ev.key === "Enter" &&
+    ev.target.id === "chat-input" &&
+    !ev.shiftKey &&
+    !ev.isComposing
+  ) {
+    ev.preventDefault();
+    ev.target.form.requestSubmit();
+  }
   if (ev.key === "Enter" && ev.target.id === "search" && !ev.isComposing)
     $("results").querySelector("button")?.click();
   if (
