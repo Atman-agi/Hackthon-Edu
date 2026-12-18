@@ -1,0 +1,4 @@
+NEXTJS_ENV=development
+DEEPSEEK_API_KEY=
+AI_BASE_URL=https://api.deepseek.com
+AI_MODEL=deepseek-flash

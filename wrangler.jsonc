@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "classcanvas",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-18",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "class", "database_id": "555f5784-639e-4928-8752-3e5fd2d5eafa", "migrations_dir": "migrations" }
+  ],
+  "kv_namespaces": [
+    { "binding": "CACHE", "id": "bfcf3b2541c54e2489911842eeed0f11" }
+  ],
+  "r2_buckets": [
+    { "binding": "STORAGE", "bucket_name": "class" }
+  ],
+  "vars": { "AI_BASE_URL": "https://api.deepseek.com", "AI_MODEL": "deepseek-flash" },
+  "triggers": { "crons": ["0 * * * *"] }
+}
