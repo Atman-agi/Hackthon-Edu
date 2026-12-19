@@ -25,6 +25,11 @@ const paths = {
   calendar: "M3 5h18v16H3zM7 3v4m10-4v4M3 10h18",
   book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14",
   back: "m15 5-7 7 7 7",
+  sidebar: "M3 4h18v16H3zM9 4v16",
+  mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8",
+  chevron: "m6 9 6 6 6-6",
+  pen: "m4 20 4-1L19 8l-4-4L4 15zM13 5l4 4M12 20h8",
+  link: "m9 15 6-6M8 8l-2 2a3 3 0 0 0 4 4l2-2M16 16l2-2a3 3 0 0 0-4-4l-2 2",
 };
 export const icon = (name) =>
   `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`;

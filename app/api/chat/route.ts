@@ -113,14 +113,31 @@ export async function POST(request: Request) {
           applied.push("整个单元已生成完毕，没有重复推进。");
           continue;
         }
-        await advanceState(
-          env,
-          state,
-          action.simulate ? "对话模拟推进" : "对话生成",
-        );
-        applied.push(
-          `已生成第 ${state.progress.completed} 周的知识结构、课件大纲、活动与练习。`,
-        );
+        const source = action.simulate ? "对话模拟推进" : "对话生成";
+        if (action.scope === "all") {
+          const firstWeek = state.progress.completed + 1;
+          const batchLimit = Math.min(
+            state.intent.weeks,
+            state.progress.completed + 4,
+          );
+          while (state.progress.completed < batchLimit)
+            await advanceState(env, state, source);
+          const lastWeek = state.progress.completed;
+          applied.push(
+            firstWeek === lastWeek
+              ? `已生成第 ${lastWeek} 周的知识结构、课件大纲、活动设计与练习清单。`
+              : `已自动完成第 ${firstWeek}—${lastWeek} 周的知识结构、课件大纲、活动设计与练习清单。`,
+          );
+          if (state.progress.completed < state.intent.weeks)
+            result.questions.push(
+              `继续生成剩余 ${state.intent.weeks - state.progress.completed} 周`,
+            );
+        } else {
+          await advanceState(env, state, source);
+          applied.push(
+            `已生成第 ${state.progress.completed} 周的知识结构、课件大纲、活动设计与练习清单。`,
+          );
+        }
       }
     }
     if (applied.length) result.reply += `\n\n${applied.join("\n")}`;

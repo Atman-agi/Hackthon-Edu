@@ -2,53 +2,225 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>ClassCanvas · 教学工作台</title>
-    <link rel="stylesheet" href="/css/base.css?v=4" />
-    <script type="module" src="/js/workbench.js?v=4"></script>
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#1e1d1d" />
+    <title>ClassCanvas</title>
+    <link rel="stylesheet" href="/css/base.css?v=7" />
+    <script type="module" src="/js/workbench.js?v=7"></script>
   </head>
   <body>
-    <aside id="side">
-      <strong class="brand"
-        ><svg width="33" height="33" viewBox="0 0 36 36">
-          <path
-            fill="#315df6"
-            d="M2 9 18 1l16 8-16 8zM2 14l16 8 16-8v7l-16 8-16-8z"
-          />
-          <path fill="#80aaff" d="M2 25l16 8 16-8-16 11z" /></svg
-        >ClassCanvas</strong
-      >
-      <button data-go="new" class="primary" data-icon="plus">新建单元</button>
-      <nav>
-        <small>工作空间</small
-        ><button data-go="home" data-icon="home">教学工作台</button
-        ><button data-go="units" data-icon="layers">我的单元</button
-        ><button data-go="library" data-icon="folder">教学材料</button
-        ><button data-go="history" data-icon="clock">活动记录</button>
-      </nav>
-      <small>最近单元</small>
-      <div id="recent"></div>
-      <footer>
-        <button data-go="help" data-icon="help">使用指南</button
-        ><button data-go="settings" data-icon="settings">偏好设置</button
-        ><button data-go="settings" id="profile"></button>
-      </footer>
-    </aside>
-    <div id="shade" data-go="menu"></div>
-    <header>
-      <button data-go="menu" data-icon="menu" aria-label="导航"></button
-      ><span>我的空间</span><b> / </b><strong id="crumb">教学工作台</strong
-      ><button data-go="search" data-icon="search">
-        搜索或执行命令 <kbd>Ctrl K</kbd></button
-      ><button
-        data-go="history"
-        data-icon="clock"
-        aria-label="活动记录"
-      ></button
-      ><button data-go="export" data-icon="download">导出</button>
+    <header class="topbar">
+      <div class="top-left">
+        <button
+          type="button"
+          class="top-icon"
+          id="open-drawer"
+          aria-label="打开导航"
+          data-icon="sidebar"
+        ></button>
+        <button
+          type="button"
+          class="top-icon"
+          id="open-search"
+          aria-label="搜索"
+          data-icon="search"
+        ></button>
+      </div>
+      <div class="privacy">
+        <i class="private-ring" aria-hidden="true"></i><span>私有</span>
+      </div>
     </header>
-    <main id="app" aria-live="polite">正在加载单元…</main>
-    <dialog id="panel"></dialog>
+
+    <div id="drawer-overlay" class="drawer-overlay"></div>
+    <aside id="drawer" class="drawer" aria-label="导航">
+      <div class="drawer-brand">
+        <span class="brand-mark" data-icon="spark"></span>
+        <strong>ClassCanvas</strong>
+        <button
+          type="button"
+          class="top-icon drawer-close"
+          data-close-drawer
+          aria-label="关闭"
+          data-icon="close"
+        ></button>
+      </div>
+      <button type="button" class="drawer-new" id="new-chat">
+        <span data-icon="plus"></span>新对话
+      </button>
+      <div class="drawer-section">
+        <small>最近单元</small>
+        <div id="recent-list" class="recent-list"></div>
+      </div>
+      <div id="drawer-actions" class="drawer-actions" hidden>
+        <button type="button" id="drawer-materials">
+          <span data-icon="folder"></span>查看教学成果
+        </button>
+        <button type="button" id="drawer-export">
+          <span data-icon="download"></span>导出 PPT
+        </button>
+      </div>
+      <div class="drawer-foot">
+        用自然语言制定任务，Agent 会自动规划、生成并完成后续工作。
+      </div>
+    </aside>
+
+    <main id="main">
+      <section id="landing" class="landing" hidden>
+        <h1>今天想设计什么课程？</h1>
+        <div id="landing-slot" class="landing-slot"></div>
+        <div class="landing-suggestions">
+          <button
+            type="button"
+            data-prompt="帮我设计一个初中八年级科学的四周单元，主题是水循环与气候变化，并规划完整教学方案。"
+          >
+            <span data-icon="pen"></span><span>设计一个四周的科学探究单元</span>
+          </button>
+          <button
+            type="button"
+            data-prompt="请根据我上传的课标，提炼单元目标并生成完整的教案、课件和练习。"
+          >
+            <span data-icon="paper"></span
+            ><span>上传课标，生成完整教案与练习</span>
+          </button>
+          <button
+            type="button"
+            data-prompt="根据课堂反馈调整后续教学重点，并生成下一周的课件和活动设计。"
+          >
+            <span data-icon="slides"></span
+            ><span>根据学情自动调整并生成下周课件</span>
+          </button>
+        </div>
+      </section>
+
+      <section id="chat-view" class="chat-view" hidden>
+        <div id="thread" class="thread" aria-live="polite"></div>
+      </section>
+
+      <div id="dock" class="composer-dock" hidden>
+        <div id="dock-slot" class="composer-slot"></div>
+      </div>
+    </main>
+
+    <div id="composer-shell" class="composer-shell">
+      <div id="pending-files" class="pending-files"></div>
+      <form id="composer" class="composer" autocomplete="off">
+        <input
+          id="file-input"
+          class="file-input"
+          type="file"
+          multiple
+          aria-label="上传教学资料"
+          accept=".pdf,.docx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv,image/png,image/jpeg,image/webp"
+        />
+        <button
+          type="button"
+          id="attach-button"
+          class="composer-plus"
+          aria-label="添加附件"
+          data-icon="plus"
+        ></button>
+        <textarea
+          id="prompt"
+          rows="1"
+          maxlength="4000"
+          placeholder="Ask, create images, or build anything..."
+          aria-label="描述你的教学任务"
+        ></textarea>
+        <div class="composer-tools">
+          <button
+            type="button"
+            class="mode-button"
+            id="mode-button"
+            title="快速模式"
+          >
+            Fast <span data-icon="chevron"></span>
+          </button>
+          <button
+            type="button"
+            class="composer-icon"
+            id="mic-button"
+            aria-label="语音输入"
+            data-icon="mic"
+          ></button>
+          <button
+            type="submit"
+            class="voice-send"
+            id="send-button"
+            aria-label="发送"
+            title="发送"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <defs>
+                <linearGradient id="waveGradient" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#57c5ff" />
+                  <stop offset="0.52" stop-color="#4b9bff" />
+                  <stop offset="1" stop-color="#9a6cff" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M5 10.5v3M8.4 7.7v8.6M11.8 4.7v14.6M15.2 8.4v7.2M18.6 10.4v3.2"
+                fill="none"
+                stroke="url(#waveGradient)"
+                stroke-width="2.25"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <dialog id="search-dialog" class="dark-dialog search-dialog">
+      <div class="search-head">
+        <span data-icon="search"></span>
+        <input
+          id="search-input"
+          type="search"
+          placeholder="搜索对话、单元或教学成果"
+          aria-label="搜索"
+        />
+        <button
+          type="button"
+          class="top-icon"
+          data-close-dialog
+          aria-label="关闭"
+          data-icon="close"
+        ></button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </dialog>
+
+    <dialog id="material-dialog" class="dark-dialog material-dialog">
+      <div class="material-head">
+        <div>
+          <small>CLASS CANVAS · 教学成果</small>
+          <h2 id="material-heading">教学设计</h2>
+        </div>
+        <div class="material-actions">
+          <button type="button" class="soft-button" id="export-md">
+            <span data-icon="download"></span>Markdown
+          </button>
+          <button type="button" class="primary-button" id="export-pptx">
+            <span data-icon="slides"></span>导出 PPT
+          </button>
+          <button
+            type="button"
+            class="top-icon"
+            data-close-dialog
+            aria-label="关闭"
+            data-icon="close"
+          ></button>
+        </div>
+      </div>
+      <div class="material-body">
+        <aside id="material-list" class="material-list"></aside>
+        <article id="material-content" class="material-content"></article>
+      </div>
+    </dialog>
+
     <div id="toast" role="status"></div>
   </body>
 </html>

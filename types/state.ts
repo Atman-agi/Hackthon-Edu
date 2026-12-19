@@ -24,6 +24,8 @@ export interface Progress {
 export interface CardItem {
   heading: string;
   detail: string;
+  bullets?: string[];
+  note?: string;
 }
 export interface Artifact {
   id: string;
