@@ -38,6 +38,15 @@ export interface Artifact {
   previous?: { title: string; content: CardItem[] };
   confirmed?: boolean;
 }
+export interface AgentStep {
+  id: string;
+  verb: string;
+  label: string;
+  detail?: string;
+  status: "running" | "done" | "failed";
+  added?: number;
+  removed?: number;
+}
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -46,6 +55,18 @@ export interface ChatMessage {
   createdAt: string;
   actions?: string[];
   questions?: string[];
+  steps?: AgentStep[];
+  durationMs?: number;
+}
+export interface AgentTask {
+  id: string;
+  title: string;
+  detail?: string;
+  kind: "intent" | "feedback" | "generate";
+  week?: number;
+  status: "pending" | "running" | "done" | "failed";
+  createdAt: string;
+  updatedAt: string;
 }
 export interface SessionState {
   sessionId: string;
@@ -55,6 +76,7 @@ export interface SessionState {
   events: { kind: string; message: string; createdAt: string }[];
   feedback: string;
   chatMessages?: ChatMessage[];
+  tasks?: AgentTask[];
 }
 export interface CloudflareEnv {
   DB: D1Database;

@@ -10,13 +10,57 @@ export type Result = {
   actions: Action[];
   questions: string[];
 };
+export type ChatStreamEvent = { type: "delta"; text: string };
 
-export async function chat(
+function extractPartialReply(raw: string) {
+  const match = /"reply"\s*:\s*"/.exec(raw);
+  if (!match) return "";
+  let i = match.index + match[0].length;
+  let out = "";
+  while (i < raw.length) {
+    const ch = raw[i];
+    if (ch === '"') break;
+    if (ch === "\\") {
+      if (i + 1 >= raw.length) break;
+      const next = raw[i + 1];
+      if (next === "u") {
+        if (i + 6 > raw.length) break;
+        const hex = raw.slice(i + 2, i + 6);
+        if (!/^[0-9a-fA-F]{4}$/.test(hex)) {
+          i += 2;
+          continue;
+        }
+        out += String.fromCharCode(parseInt(hex, 16));
+        i += 6;
+        continue;
+      }
+      const escapes: Record<string, string> = {
+        '"': '"',
+        "\\": "\\",
+        "/": "/",
+        b: "\b",
+        f: "\f",
+        n: "\n",
+        r: "\r",
+        t: "\t",
+      };
+      out += escapes[next] ?? next;
+      i += 2;
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+export async function chatStream(
   env: CloudflareEnv,
   state: SessionState,
   message: string,
   files: PreparedFile[],
   history: { role: "user" | "assistant"; content: string }[] = [],
+  emit: (event: ChatStreamEvent) => void = () => {},
 ): Promise<Result> {
   const key = env.DEEPSEEK_API_KEY || env.AI_API_KEY;
   if (!key) throw new Error("模型服务未配置。");
@@ -73,11 +117,23 @@ actions 最多 3 项，仅能调用以下工具：
     ? base
     : `${base}/chat/completions`;
   let last: unknown;
+  let streamed = "";
+  const pushPartial = (text: string) => {
+    if (!text) return;
+    if (streamed && !text.startsWith(streamed)) {
+      if (streamed.startsWith(text)) return;
+      return;
+    }
+    const chunk = text.slice(streamed.length);
+    if (!chunk) return;
+    streamed = text;
+    emit({ type: "delta", text: chunk });
+  };
   for (let attempt = 0; attempt < 2; attempt++)
     try {
       const response = await fetch(endpoint, {
         method: "POST",
-        signal: AbortSignal.timeout(45000),
+        signal: AbortSignal.timeout(60000),
         headers: {
           Authorization: `Bearer ${key}`,
           "Content-Type": "application/json",
@@ -87,6 +143,7 @@ actions 最多 3 项，仅能调用以下工具：
           response_format: { type: "json_object" },
           max_tokens: 3200,
           thinking: { type: "disabled" },
+          stream: true,
           messages: [
             { role: "system", content: instructions },
             ...history.slice(-10).map((item) => ({
@@ -98,11 +155,55 @@ actions 最多 3 项，仅能调用以下工具：
         }),
       });
       if (!response.ok) throw new Error(`DeepSeek HTTP ${response.status}`);
-      const data = (await response.json()) as {
-        choices?: { message?: { content?: string } }[];
-      };
-      const output = data.choices?.[0]?.message?.content?.trim();
+      let output = "";
+      if (
+        (response.headers.get("content-type") || "").includes(
+          "text/event-stream",
+        ) &&
+        response.body
+      ) {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let finished = false;
+        while (!finished) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          buffer += decoder.decode(chunk.value, { stream: true });
+          let newline = -1;
+          while ((newline = buffer.indexOf("\n")) >= 0) {
+            const line = buffer.slice(0, newline).trim();
+            buffer = buffer.slice(newline + 1);
+            if (!line.startsWith("data:")) continue;
+            const payload = line.slice(5).trim();
+            if (!payload) continue;
+            if (payload === "[DONE]") {
+              finished = true;
+              break;
+            }
+            try {
+              const event = JSON.parse(payload) as {
+                choices?: { delta?: { content?: string } }[];
+              };
+              const delta = event.choices?.[0]?.delta?.content;
+              if (typeof delta === "string" && delta) {
+                output += delta;
+                pushPartial(extractPartialReply(output));
+              }
+            } catch {
+              /* 忽略非数据行 */
+            }
+          }
+        }
+      } else {
+        const data = (await response.json()) as {
+          choices?: { message?: { content?: string } }[];
+        };
+        output = data.choices?.[0]?.message?.content?.trim() || "";
+      }
+      output = output.trim();
       if (!output) throw new Error("Empty model response");
+      pushPartial(extractPartialReply(output));
       let parsed: Partial<Result>;
       try {
         parsed = JSON.parse(output.replace(/^```(?:json)?\s*|\s*```$/g, ""));

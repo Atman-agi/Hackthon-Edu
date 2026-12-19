@@ -30,6 +30,9 @@ const paths = {
   chevron: "m6 9 6 6 6-6",
   pen: "m4 20 4-1L19 8l-4-4L4 15zM13 5l4 4M12 20h8",
   link: "m9 15 6-6M8 8l-2 2a3 3 0 0 0 4 4l2-2M16 16l2-2a3 3 0 0 0-4-4l-2 2",
+  trash: "M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v6m4-6v6",
+  copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+  arrowDown: "M12 5v14m-6-6 6 6 6-6",
 };
 export const icon = (name) =>
   `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`;

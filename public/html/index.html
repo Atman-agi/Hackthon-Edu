@@ -8,8 +8,8 @@
     />
     <meta name="theme-color" content="#1e1d1d" />
     <title>ClassCanvas</title>
-    <link rel="stylesheet" href="/css/base.css?v=7" />
-    <script type="module" src="/js/workbench.js?v=7"></script>
+    <link rel="stylesheet" href="/css/base.css?v=12" />
+    <script type="module" src="/js/workbench.js?v=12"></script>
   </head>
   <body>
     <header class="topbar">
@@ -36,31 +36,43 @@
 
     <div id="drawer-overlay" class="drawer-overlay"></div>
     <aside id="drawer" class="drawer" aria-label="导航">
-      <div class="drawer-brand">
-        <span class="brand-mark" data-icon="spark"></span>
-        <strong>ClassCanvas</strong>
+      <div class="drawer-top">
         <button
           type="button"
-          class="top-icon drawer-close"
+          class="drawer-icon"
           data-close-drawer
-          aria-label="关闭"
-          data-icon="close"
+          aria-label="收起侧边栏"
+          data-icon="sidebar"
         ></button>
+        <button
+          type="button"
+          class="drawer-icon"
+          id="drawer-search"
+          aria-label="搜索"
+          data-icon="search"
+        ></button>
+        <span class="drawer-wordmark">ClassCanvas</span>
       </div>
       <button type="button" class="drawer-new" id="new-chat">
-        <span data-icon="plus"></span>新对话
+        <span class="new-plus" data-icon="plus"></span>新建聊天
       </button>
       <div class="drawer-section">
-        <small>最近单元</small>
+        <div class="drawer-label">最近单元</div>
         <div id="recent-list" class="recent-list"></div>
       </div>
-      <div id="drawer-actions" class="drawer-actions" hidden>
-        <button type="button" id="drawer-materials">
-          <span data-icon="folder"></span>查看教学成果
+      <div class="drawer-bottom">
+        <button type="button" class="drawer-pill" id="drawer-progress">
+          <span class="pill-icon" data-icon="activity"></span>查看教学进度
+          <span id="progress-badge" class="progress-badge" hidden></span>
         </button>
-        <button type="button" id="drawer-export">
-          <span data-icon="download"></span>导出 PPT
-        </button>
+        <div id="drawer-actions" class="drawer-actions">
+          <button type="button" id="drawer-materials">
+            <span data-icon="folder"></span>查看教学成果
+          </button>
+          <button type="button" id="drawer-export">
+            <span data-icon="download"></span>导出 PPT
+          </button>
+        </div>
       </div>
       <div class="drawer-foot">
         用自然语言制定任务，Agent 会自动规划、生成并完成后续工作。
@@ -96,8 +108,18 @@
       </section>
 
       <section id="chat-view" class="chat-view" hidden>
+        <div id="chat-title-pill" class="chat-title-pill" hidden></div>
         <div id="thread" class="thread" aria-live="polite"></div>
       </section>
+
+      <button
+        type="button"
+        id="scroll-bottom"
+        class="scroll-bottom"
+        aria-label="回到底部"
+        data-icon="arrowDown"
+        hidden
+      ></button>
 
       <div id="dock" class="composer-dock" hidden>
         <div id="dock-slot" class="composer-slot"></div>
@@ -137,37 +159,6 @@
             title="快速模式"
           >
             Fast <span data-icon="chevron"></span>
-          </button>
-          <button
-            type="button"
-            class="composer-icon"
-            id="mic-button"
-            aria-label="语音输入"
-            data-icon="mic"
-          ></button>
-          <button
-            type="submit"
-            class="voice-send"
-            id="send-button"
-            aria-label="发送"
-            title="发送"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <defs>
-                <linearGradient id="waveGradient" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="#57c5ff" />
-                  <stop offset="0.52" stop-color="#4b9bff" />
-                  <stop offset="1" stop-color="#9a6cff" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M5 10.5v3M8.4 7.7v8.6M11.8 4.7v14.6M15.2 8.4v7.2M18.6 10.4v3.2"
-                fill="none"
-                stroke="url(#waveGradient)"
-                stroke-width="2.25"
-                stroke-linecap="round"
-              />
-            </svg>
           </button>
         </div>
       </form>
@@ -218,6 +209,27 @@
       <div class="material-body">
         <aside id="material-list" class="material-list"></aside>
         <article id="material-content" class="material-content"></article>
+      </div>
+    </dialog>
+
+    <dialog id="progress-dialog" class="dark-dialog progress-dialog">
+      <div class="progress-head">
+        <div>
+          <small>CLASS CANVAS · AGENT</small>
+          <h2>教学进度</h2>
+        </div>
+        <button
+          type="button"
+          class="top-icon"
+          data-close-dialog
+          aria-label="关闭"
+          data-icon="close"
+        ></button>
+      </div>
+      <div id="progress-summary" class="progress-summary"></div>
+      <div id="progress-tasks" class="progress-tasks"></div>
+      <div class="progress-foot">
+        Agent 会自动创建任务并驱动执行，无需手动操作。
       </div>
     </dialog>
 

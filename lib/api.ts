@@ -2,6 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { load } from "@/lib/db/queries";
 import type { CloudflareEnv } from "@/types/state";
 import { advance, commit, record } from "@/lib/agent/state-machine";
+import { driveNextTask } from "@/lib/agent/tasks";
 import { planNext } from "@/lib/agent/planner";
 import { download } from "@/lib/export/markdown";
 import type { Intent } from "@/types/state";
@@ -68,6 +69,33 @@ export const api = (action: string) => async (request: Request) => {
           ? { complete: true }
           : planNext(state.intent, state.progress, state.feedback),
       );
+    if (action === "tasks") {
+      if (request.method === "GET")
+        return reply({
+          tasks: state.tasks || [],
+          progress: state.progress,
+          intent: state.intent,
+        });
+      try {
+        const result = await driveNextTask(env, state);
+        await commit(env.DB, state, version);
+        return reply({ state, ...result });
+      } catch (error) {
+        console.error(
+          "task_drive_failed",
+          error instanceof Error ? error.name : "unknown",
+        );
+        try {
+          await commit(env.DB, state, version);
+        } catch {
+          /* 保留失败状态即可 */
+        }
+        return reply(
+          { error: "Agent 任务执行未完成，请稍后重试。", state },
+          500,
+        );
+      }
+    }
     if (action === "export")
       return await download(
         env,

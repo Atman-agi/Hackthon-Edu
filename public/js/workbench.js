@@ -1,5 +1,5 @@
-import { request } from "./common/api.js?v=6";
-import { esc as e, icon } from "./common/utils.js?v=6";
+import { request } from "./common/api.js?v=7";
+import { esc as e, icon } from "./common/utils.js?v=7";
 
 const $ = (id) => document.getElementById(id);
 const storageKey = "classcanvas-session";
@@ -22,13 +22,6 @@ const allowedFiles = new Set([
   "image/jpeg",
   "image/webp",
 ]);
-const phases = [
-  "正在理解你的任务…",
-  "正在规划教学阶段…",
-  "正在生成结构化教学内容…",
-  "正在打磨课件与练习设计…",
-];
-
 let currentId = localStorage.getItem(storageKey) || "";
 if (!uuidPattern.test(currentId)) currentId = crypto.randomUUID();
 localStorage.setItem(storageKey, currentId);
@@ -39,9 +32,11 @@ let pending = null;
 let pendingFiles = [];
 let lastError = "";
 let toastTimer = null;
-let phaseTimer = null;
+let liveTimer = null;
+let liveFrame = 0;
 let selectedArtifactId = null;
 let units = [];
+let driving = false;
 
 for (const el of document.querySelectorAll("[data-icon]")) {
   el.insertAdjacentHTML("afterbegin", icon(el.dataset.icon));
@@ -58,13 +53,14 @@ const composer = $("composer");
 const prompt = $("prompt");
 const fileInput = $("file-input");
 const attachButton = $("attach-button");
-const sendButton = $("send-button");
 const pendingHolder = $("pending-files");
-const micButton = $("mic-button");
 const drawer = $("drawer");
 const overlay = $("drawer-overlay");
 const searchDialog = $("search-dialog");
 const materialDialog = $("material-dialog");
+const progressDialog = $("progress-dialog");
+const chatTitlePill = $("chat-title-pill");
+const scrollBottom = $("scroll-bottom");
 
 function readUnits() {
   try {
@@ -81,16 +77,27 @@ function readState(id = currentId) {
   return request("state", undefined, id).then((response) => response.json());
 }
 
+function unitTitle(unit) {
+  return unit?.customTitle || unit?.topic || "未命名单元";
+}
+
+function saveUnits(list) {
+  units = list.slice(0, 30);
+  localStorage.setItem("ccUnits", JSON.stringify(units));
+}
+
 function rememberUnit() {
   if (!state || (!state.chatMessages?.length && !state.artifacts?.length))
     return;
   const saved = readUnits();
+  const existing = saved.find((unit) => unit.id === currentId);
   units = [
     {
+      ...(existing || {}),
       id: currentId,
-      topic: state.intent?.topic || "新教学单元",
-      subject: state.intent?.subject || "",
-      grade: state.intent?.grade || "",
+      topic: state.intent?.topic || existing?.topic || "新教学单元",
+      subject: state.intent?.subject || existing?.subject || "",
+      grade: state.intent?.grade || existing?.grade || "",
       updatedAt: Date.now(),
     },
     ...saved.filter((unit) => unit.id !== currentId),
@@ -105,12 +112,41 @@ function renderRecent() {
         .slice(0, 14)
         .map(
           (unit) =>
-            `<button type="button" data-unit="${e(unit.id)}" class="${unit.id === currentId ? "active" : ""}">${icon("chat")}<span>${e(unit.topic || "未命名单元")}</span></button>`,
+            `<div class="recent-item ${unit.id === currentId ? "active" : ""}" data-unit-row="${e(unit.id)}"><button type="button" class="recent-open" data-unit="${e(unit.id)}"><span class="recent-name">${e(unitTitle(unit))}</span></button><span class="recent-actions"><button type="button" class="recent-action" data-rename-unit="${e(unit.id)}" aria-label="重命名" title="重命名">${icon("pen")}</button><button type="button" class="recent-action" data-delete-unit="${e(unit.id)}" aria-label="删除" title="删除">${icon("trash")}</button></span></div>`,
         )
         .join("")
-    : '<p class="recent-empty">还没有历史单元。在下方输入你的教学任务开始第一次对话。</p>';
-  const hasArtifacts = Boolean(state?.artifacts?.length);
-  $("drawer-actions").hidden = !hasArtifacts;
+    : '<p class="recent-empty">还没有历史对话。在下方输入你的教学任务开始第一次对话。</p>';
+  renderProgressBadge();
+}
+
+function renameUnit(id, name) {
+  const list = readUnits();
+  const target = list.find((unit) => unit.id === id);
+  if (!target) return renderRecent();
+  if (name) {
+    target.customTitle = name.slice(0, 60);
+    target.updatedAt = Date.now();
+    saveUnits(list);
+    if (id === currentId) updateChatTitle();
+    toast("已重命名对话");
+  }
+  renderRecent();
+}
+
+async function deleteUnit(id) {
+  const list = readUnits();
+  saveUnits(list.filter((unit) => unit.id !== id));
+  toast("已删除对话");
+  if (id === currentId) await newChat();
+  else renderRecent();
+}
+
+function updateChatTitle() {
+  const unit = readUnits().find((item) => item.id === currentId);
+  const title = unitTitle(unit || state?.intent);
+  const visible = !chatView.hidden && Boolean(title);
+  chatTitlePill.textContent = title || "";
+  chatTitlePill.hidden = !visible;
 }
 
 function setView(mode) {
@@ -127,13 +163,113 @@ function setView(mode) {
       ? `${state.intent.topic} · ClassCanvas`
       : "ClassCanvas";
   }
+  updateChatTitle();
   renderRecent();
 }
 
-function formatText(value) {
+function renderInline(value) {
   return e(value)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/`([^`]+)`/g, "<code>$1</code>");
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+    .replace(
+      /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+      '<a href="$2" target="_blank" rel="noreferrer">$1</a>',
+    );
+}
+
+function renderMarkdown(source) {
+  const lines = String(source || "")
+    .replace(/\r\n/g, "\n")
+    .split("\n");
+  const html = [];
+  let paragraph = [];
+  const flush = () => {
+    if (!paragraph.length) return;
+    html.push(`<p>${paragraph.map(renderInline).join("<br>")}</p>`);
+    paragraph = [];
+  };
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    const fence = line.match(/^\s*```\s*([\w#+.-]*)\s*$/);
+    if (fence) {
+      flush();
+      const lang = fence[1] || "";
+      const code = [];
+      i++;
+      while (i < lines.length && !/^\s*```\s*$/.test(lines[i]))
+        code.push(lines[i++]);
+      i++;
+      const label =
+        lang && !/^(text|txt|plaintext|plain)$/i.test(lang) ? lang : "文本";
+      html.push(
+        `<div class="md-code"><div class="md-code-head"><span>${icon("list")}${e(label)}</span><button type="button" class="md-copy" data-copy-code aria-label="复制代码" title="复制">${icon("copy")}</button></div><pre><code>${e(code.join("\n"))}</code></pre></div>`,
+      );
+      continue;
+    }
+    const heading = line.match(/^(#{1,6})\s+(.*)$/);
+    if (heading) {
+      flush();
+      const level = heading[1].length;
+      html.push(`<h${level}>${renderInline(heading[2])}</h${level}>`);
+      i++;
+      continue;
+    }
+    const boldHeading = line.match(/^\s*\*\*([^*]{2,70})\*\*\s*$/);
+    if (
+      boldHeading &&
+      /^(\d+[.、)]|[一二三四五六七八九十]+、)/.test(boldHeading[1])
+    ) {
+      flush();
+      html.push(`<h3>${renderInline(boldHeading[1])}</h3>`);
+      i++;
+      continue;
+    }
+    if (/^\s*([-*_])\s*(\1\s*){2,}$/.test(line)) {
+      flush();
+      html.push("<hr>");
+      i++;
+      continue;
+    }
+    const item = line.match(/^\s*([-*+]|\d+[.)])\s+(.*)$/);
+    if (item) {
+      flush();
+      const ordered = /\d/.test(item[1]);
+      const tag = ordered ? "ol" : "ul";
+      const items = [];
+      while (i < lines.length) {
+        const match = lines[i].match(/^\s*([-*+]|\d+[.)])\s+(.*)$/);
+        if (!match || /\d/.test(match[1]) !== ordered) break;
+        items.push(`<li>${renderInline(match[2])}</li>`);
+        i++;
+      }
+      html.push(`<${tag}>${items.join("")}</${tag}>`);
+      continue;
+    }
+    const quote = line.match(/^\s*>\s?(.*)$/);
+    if (quote) {
+      flush();
+      const parts = [];
+      while (i < lines.length) {
+        const match = lines[i].match(/^\s*>\s?(.*)$/);
+        if (!match) break;
+        parts.push(renderInline(match[1]));
+        i++;
+      }
+      html.push(`<blockquote>${parts.join("<br>")}</blockquote>`);
+      continue;
+    }
+    if (!line.trim()) {
+      flush();
+      i++;
+      continue;
+    }
+    paragraph.push(line.trim());
+    i++;
+  }
+  flush();
+  return html.join("");
 }
 
 function attachmentName(mime) {
@@ -179,6 +315,38 @@ function toast(message) {
   toastTimer = setTimeout(() => ($("toast").textContent = ""), 3600);
 }
 
+function formatDuration(ms) {
+  const total = Math.max(0, Math.round(ms / 1000));
+  if (total < 60) return `${total}秒`;
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  if (minutes < 60)
+    return seconds ? `${minutes}分${seconds}秒` : `${minutes}分`;
+  return `${Math.floor(minutes / 60)}小时${minutes % 60}分`;
+}
+
+function renderTraceStep(step) {
+  const added = step.added ? `<span class="trace-add">+${step.added}</span>` : "";
+  const removed = step.removed
+    ? `<span class="trace-del">−${step.removed}</span>`
+    : "";
+  return `<div class="trace-step ${e(step.status || "done")}"${step.detail ? ` title="${e(step.detail)}"` : ""}><span class="trace-step-label">${e(step.verb)} ${e(step.label)}</span>${added}${removed}${step.status === "running" ? '<span class="trace-spin" aria-hidden="true"></span>' : ""}</div>`;
+}
+
+function renderTrace(steps, options = {}) {
+  const {
+    running = false,
+    durationMs = 0,
+    startedAt = Date.now(),
+    collapsed = false,
+  } = options;
+  const added = steps.reduce((sum, step) => sum + (step.added || 0), 0);
+  const removed = steps.reduce((sum, step) => sum + (step.removed || 0), 0);
+  const elapsed = running ? Math.max(0, Date.now() - startedAt) : durationMs;
+  const diff = `${added ? `<span class="trace-add">+${added}</span>` : ""}${removed ? `<span class="trace-del">−${removed}</span>` : ""}`;
+  return `<div class="trace${collapsed ? " collapsed" : ""}" data-trace><button type="button" class="trace-head" data-trace-toggle aria-expanded="${collapsed ? "false" : "true"}"><span class="trace-chevron">${icon("chevron")}</span><span class="trace-title"><span data-trace-label>${running ? "思考中" : "思考了"}</span> <span data-trace-time>${e(formatDuration(elapsed))}</span></span>${diff ? `<span class="trace-diff">${diff}</span>` : ""}${running ? '<span class="trace-spin trace-head-spin" aria-hidden="true"></span>' : ""}</button><div class="trace-steps">${steps.map(renderTraceStep).join("")}</div></div>`;
+}
+
 function messageHtml(message) {
   if (message.role === "user") {
     return `<div class="msg-row from-user"><div class="user-bubble">${e(message.content)}${
@@ -198,7 +366,7 @@ function messageHtml(message) {
         )
         .join("")}</div>`
     : "";
-  return `<div class="msg-row from-assistant"><span class="assistant-mark">${icon("spark")}</span><div class="assistant-body"><div class="assistant-copy">${formatText(message.content)}</div>${actions}${questions}</div></div>`;
+  return `<div class="msg-row from-assistant"><span class="assistant-mark">${icon("spark")}</span><div class="assistant-body"><div class="assistant-copy markdown">${renderMarkdown(message.content)}</div>${actions}${questions}</div></div>`;
 }
 
 function renderResults() {
@@ -247,9 +415,13 @@ function renderThread(scroll = true) {
         ? `<div class="msg-attachments">${fileChips(pending.files)}</div>`
         : ""
     }</div></div>`;
-    html += `<div class="msg-row from-assistant"><span class="assistant-mark">${icon("spark")}</span><div class="assistant-body"><div class="thinking"><span class="thinking-ring"></span><span id="thinking-text">${e(pending.status)}</span></div></div></div>`;
+    html += `<div class="msg-row from-assistant" data-live-row><span class="assistant-mark">${icon("spark")}</span><div class="assistant-body"><div id="live-trace">${renderTrace(pending.steps, { running: true, startedAt: pending.startedAt, collapsed: pending.collapsed })}</div><div id="live-copy" class="assistant-copy markdown">${renderMarkdown(pending.reply)}</div></div></div>`;
+  }
+  if (driving) {
+    html += `<div class="msg-row from-assistant"><span class="assistant-mark">${icon("spark")}</span><div class="assistant-body"><div class="thinking"><span class="thinking-ring"></span><span>Agent 正在自动推进任务…</span></div></div></div>`;
   }
   thread.innerHTML = html;
+  updateChatTitle();
   if (scroll)
     window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
 }
@@ -261,21 +433,193 @@ function cleanHeading(value) {
     .trim();
 }
 
-function startPhaseTimer() {
-  let index = 0;
-  stopPhaseTimer();
-  phaseTimer = setInterval(() => {
+function startLiveTimer() {
+  stopLiveTimer();
+  liveTimer = setInterval(() => {
     if (!pending) return;
-    index = (index + 1) % phases.length;
-    pending.status = phases[index];
-    const target = $("thinking-text");
-    if (target) target.textContent = pending.status;
-  }, 2600);
+    const target = document.querySelector("#live-trace [data-trace-time]");
+    if (target)
+      target.textContent = formatDuration(Date.now() - pending.startedAt);
+  }, 500);
 }
 
-function stopPhaseTimer() {
-  if (phaseTimer) clearInterval(phaseTimer);
-  phaseTimer = null;
+function stopLiveTimer() {
+  if (liveTimer) clearInterval(liveTimer);
+  liveTimer = null;
+}
+
+function nearBottom() {
+  return (
+    window.scrollY + window.innerHeight >= document.body.scrollHeight - 200
+  );
+}
+
+function updateLiveTrace(scroll = true) {
+  if (!pending) return;
+  const target = $("live-trace");
+  if (!target) {
+    if (!chatView.hidden) renderThread(scroll);
+    return;
+  }
+  const stick = scroll && nearBottom();
+  target.innerHTML = renderTrace(pending.steps, {
+    running: true,
+    startedAt: pending.startedAt,
+    collapsed: pending.collapsed,
+  });
+  if (stick) window.scrollTo({ top: document.body.scrollHeight });
+}
+
+function updateLiveCopy() {
+  if (!pending) return;
+  const target = $("live-copy");
+  if (!target) {
+    if (!chatView.hidden) renderThread(false);
+    return;
+  }
+  const stick = nearBottom();
+  target.innerHTML = renderMarkdown(pending.reply);
+  if (stick) window.scrollTo({ top: document.body.scrollHeight });
+}
+
+function scheduleLiveCopy() {
+  if (liveFrame) return;
+  liveFrame = requestAnimationFrame(() => {
+    liveFrame = 0;
+    updateLiveCopy();
+  });
+}
+
+function upsertLiveStep(step) {
+  if (!pending || !step?.id) return;
+  const index = pending.steps.findIndex((item) => item.id === step.id);
+  if (index >= 0) pending.steps[index] = step;
+  else pending.steps.push(step);
+  updateLiveTrace(true);
+}
+
+async function readEventStream(response, onEvent) {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("当前环境不支持流式响应。");
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const flush = () => {
+    let index = -1;
+    while ((index = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, index);
+      buffer = buffer.slice(index + 2);
+      const payload = block
+        .split("\n")
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => line.slice(5).trimStart())
+        .join("\n");
+      if (!payload) continue;
+      let event;
+      try {
+        event = JSON.parse(payload);
+      } catch {
+        continue;
+      }
+      onEvent(event);
+    }
+  };
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    flush();
+  }
+  buffer += decoder.decode();
+  if (buffer.trim()) {
+    buffer += "\n\n";
+    flush();
+  }
+}
+
+const taskStatus = {
+  pending: { label: "等待执行", icon: "clock" },
+  running: { label: "执行中", icon: "activity" },
+  done: { label: "已完成", icon: "check" },
+  failed: { label: "未完成", icon: "close" },
+};
+
+function renderProgressBadge() {
+  const badge = $("progress-badge");
+  if (!badge) return;
+  const active = (state?.tasks || []).filter(
+    (task) => task.status === "pending" || task.status === "running",
+  ).length;
+  badge.hidden = active === 0;
+  badge.textContent = String(active);
+}
+
+function renderProgressDialog() {
+  if (!state) {
+    $("progress-summary").innerHTML = "";
+    $("progress-tasks").innerHTML =
+      '<p class="recent-empty">还没有教学进度。在对话中描述教学任务后，Agent 会自动创建并驱动任务执行。</p>';
+    return;
+  }
+  const tasks = state.tasks || [];
+  const done = tasks.filter((task) => task.status === "done").length;
+  const progress = state.progress || {};
+  const weeks = state.intent?.weeks || 0;
+  const percent = weeks
+    ? Math.min(100, Math.round(((progress.completed || 0) / weeks) * 100))
+    : 0;
+  $("progress-summary").innerHTML = `<div class="progress-meter"><div class="progress-meter-top"><strong>${e(state.intent?.topic || "当前教学单元")}</strong><span>${e(progress.stage || "进行中")}</span></div><div class="progress-bar"><i style="width:${percent}%"></i></div><small>已生成 ${progress.completed || 0}/${weeks} 周 · 任务 ${done}/${tasks.length} 完成${progress.nextTask ? ` · 下一步：${e(progress.nextTask)}` : ""}</small></div>`;
+  $("progress-tasks").innerHTML = tasks.length
+    ? tasks
+        .map((task) => {
+          const meta = taskStatus[task.status] || taskStatus.pending;
+          return `<div class="task-item ${e(task.status)}"><span class="task-status">${task.status === "running" ? '<span class="task-spin"></span>' : icon(meta.icon)}</span><div class="task-copy"><strong>${e(task.title)}</strong>${task.detail ? `<small>${e(task.detail)}</small>` : ""}</div><span class="task-state">${meta.label}</span></div>`;
+        })
+        .join("")
+    : '<p class="recent-empty">还没有 Agent 任务。在对话中描述教学任务后，Agent 会自动创建并驱动任务执行。</p>';
+}
+
+function openProgress() {
+  closeDrawer();
+  renderProgressDialog();
+  if (!progressDialog.open) progressDialog.showModal();
+  if ((state?.tasks || []).some((task) => task.status === "pending"))
+    drivePendingTasks();
+}
+
+async function drivePendingTasks() {
+  if (driving || !state) return;
+  const hasPending = () =>
+    (state?.tasks || []).some((task) => task.status === "pending");
+  if (!hasPending()) return;
+  const wasSending = sending;
+  driving = true;
+  if (!wasSending) setSending(true);
+  if (!chatView.hidden) renderThread(false);
+  renderProgressBadge();
+  if (progressDialog.open) renderProgressDialog();
+  try {
+    toast("Agent 正在自动推进任务…");
+    while (hasPending()) {
+      const response = await request("tasks", { drive: true }, currentId);
+      const result = await response.json();
+      if (result.state) state = result.state;
+      rememberUnit();
+      renderProgressBadge();
+      if (progressDialog.open) renderProgressDialog();
+      renderRecent();
+      if (!chatView.hidden) renderThread(false);
+      if (result.task?.status === "failed") break;
+    }
+    if (progressDialog.open) toast("Agent 任务已全部完成");
+  } catch (error) {
+    toast(error.message || "Agent 任务推进中断，请稍后重试");
+  } finally {
+    driving = false;
+    if (!wasSending) setSending(false);
+    renderProgressBadge();
+    if (progressDialog.open) renderProgressDialog();
+    if (!chatView.hidden) renderThread(false);
+  }
 }
 
 async function loadState(options = {}) {
@@ -297,6 +641,9 @@ async function loadState(options = {}) {
         window.scrollTo(0, document.body.scrollHeight),
       );
     }
+    renderProgressBadge();
+    if ((state.tasks || []).some((task) => task.status === "pending"))
+      drivePendingTasks();
   } catch (error) {
     state = null;
     chatView.hidden = false;
@@ -310,9 +657,7 @@ function setSending(value) {
   sending = value;
   prompt.disabled = value;
   attachButton.disabled = value;
-  sendButton.disabled = value;
   fileInput.disabled = value;
-  micButton.disabled = value;
   composer.classList.toggle("sending", value);
 }
 
@@ -373,7 +718,7 @@ async function encodeFile(file) {
 }
 
 async function submitMessage() {
-  if (sending || !state) return;
+  if (sending || driving || !state) return;
   const text = prompt.value.trim();
   const uploads = pendingFiles.slice();
   if (!text && !uploads.length) return;
@@ -382,7 +727,10 @@ async function submitMessage() {
   pending = {
     message,
     files: uploads.map((file) => ({ name: file.name, mime: file.type })),
-    status: phases[0],
+    steps: [],
+    reply: "",
+    startedAt: Date.now(),
+    collapsed: false,
   };
   prompt.value = "";
   resizePrompt();
@@ -390,23 +738,61 @@ async function submitMessage() {
   renderPendingFiles();
   setSending(true);
   setView("chat");
-  startPhaseTimer();
+  startLiveTimer();
   renderThread(true);
+  let finished = false;
+  const applyResult = (nextState, result) => {
+    finished = true;
+    pending = null;
+    state = nextState;
+    rememberUnit();
+    lastError = "";
+    renderThread(true);
+    if (result?.actions?.length) toast(result.actions.join(" · "));
+    renderRecent();
+  };
   try {
     const encoded = await Promise.all(uploads.map(encodeFile));
-    const response = await request(
-      "chat",
-      { message, files: encoded },
-      currentId,
-    );
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "对话未完成，请重试。");
-    state = result.state;
-    pending = null;
-    rememberUnit();
-    renderThread(true);
-    if (result.actions?.length) toast(result.actions.join(" · "));
-    renderRecent();
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        "X-ClassCanvas-Session": currentId,
+      },
+      body: JSON.stringify({ message, files: encoded }),
+    });
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      throw new Error(result.error || "对话未完成，请重试。");
+    }
+    if (
+      !(response.headers.get("content-type") || "").includes(
+        "text/event-stream",
+      )
+    ) {
+      const result = await response.json();
+      applyResult(result.state, result);
+    } else {
+      let failure = null;
+      await readEventStream(response, (event) => {
+        if (!pending && event.type !== "done") return;
+        if (event.type === "delta" && typeof event.text === "string") {
+          pending.reply += event.text;
+          scheduleLiveCopy();
+        } else if (event.type === "step" && event.step) {
+          upsertLiveStep(event.step);
+        } else if (event.type === "done") {
+          applyResult(event.state, event);
+        } else if (event.type === "error") {
+          failure = new Error(event.text || "对话未完成，请重试。");
+        }
+      });
+      if (!finished)
+        throw failure || new Error("对话未完成，请重试。");
+    }
+    if ((state.tasks || []).some((task) => task.status === "pending"))
+      await drivePendingTasks();
   } catch (error) {
     pending = null;
     lastError = error.message || "对话未完成，请重试。";
@@ -416,7 +802,11 @@ async function submitMessage() {
     resizePrompt();
     renderThread(true);
   } finally {
-    stopPhaseTimer();
+    stopLiveTimer();
+    if (liveFrame) {
+      cancelAnimationFrame(liveFrame);
+      liveFrame = 0;
+    }
     setSending(false);
     prompt.focus();
   }
@@ -470,13 +860,13 @@ function renderSearch(query) {
   items.push({
     action: "new",
     icon: "plus",
-    label: "新对话",
+    label: "新建聊天",
     meta: "开始新的教学任务",
   });
   for (const unit of readUnits()) {
     if (
       !q ||
-      `${unit.topic} ${unit.subject || ""} ${unit.grade || ""}`
+      `${unitTitle(unit)} ${unit.subject || ""} ${unit.grade || ""}`
         .toLowerCase()
         .includes(q)
     )
@@ -484,7 +874,7 @@ function renderSearch(query) {
         action: "unit",
         id: unit.id,
         icon: "chat",
-        label: unit.topic || "未命名单元",
+        label: unitTitle(unit),
         meta: "最近单元",
       });
   }
@@ -624,38 +1014,6 @@ async function download(format = "pptx") {
   }
 }
 
-function openMic() {
-  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Speech) {
-    toast("当前浏览器不支持语音输入，请使用文字输入");
-    return;
-  }
-  if (micButton.dataset.active === "1") {
-    micButton.__recognition?.stop();
-    return;
-  }
-  const recognition = new Speech();
-  recognition.lang = "zh-CN";
-  recognition.interimResults = false;
-  recognition.continuous = false;
-  recognition.onresult = (event) => {
-    const transcript = event.results?.[0]?.[0]?.transcript || "";
-    prompt.value = `${prompt.value}${prompt.value && transcript ? " " : ""}${transcript}`;
-    resizePrompt();
-    prompt.focus();
-  };
-  recognition.onerror = () => toast("语音输入未成功，请重试或直接输入文字");
-  recognition.onend = () => {
-    micButton.dataset.active = "0";
-    micButton.classList.remove("active");
-    micButton.__recognition = null;
-  };
-  micButton.dataset.active = "1";
-  micButton.classList.add("active");
-  micButton.__recognition = recognition;
-  recognition.start();
-}
-
 composer.addEventListener("submit", (event) => {
   event.preventDefault();
   submitMessage();
@@ -680,7 +1038,6 @@ pendingHolder.addEventListener("click", (event) => {
   pendingFiles.splice(Number(button.dataset.removeFile), 1);
   renderPendingFiles();
 });
-micButton.addEventListener("click", openMic);
 
 document
   .querySelectorAll(".landing-suggestions [data-prompt]")
@@ -689,6 +1046,26 @@ document
   });
 
 thread.addEventListener("click", (event) => {
+  const toggle = event.target.closest("[data-trace-toggle]");
+  if (toggle) {
+    const trace = toggle.closest(".trace");
+    if (trace) {
+      const collapsed = trace.classList.toggle("collapsed");
+      toggle.setAttribute("aria-expanded", String(!collapsed));
+      if (trace.closest("[data-live-row]") && pending)
+        pending.collapsed = collapsed;
+    }
+    return;
+  }
+  const copy = event.target.closest("[data-copy-code]");
+  if (copy) {
+    const code = copy.closest(".md-code")?.querySelector("code")?.textContent || "";
+    const done = () => toast("已复制代码");
+    if (navigator.clipboard?.writeText)
+      navigator.clipboard.writeText(code).then(done, () => toast("复制失败"));
+    else toast("当前环境不支持自动复制");
+    return;
+  }
   const fill = event.target.closest("[data-fill]");
   if (fill) return fillPrompt(decodeURIComponent(fill.dataset.fill));
   const open = event.target.closest("[data-open-week]");
@@ -697,12 +1074,54 @@ thread.addEventListener("click", (event) => {
 });
 
 $("open-drawer").addEventListener("click", openDrawer);
+$("drawer-search").addEventListener("click", () => {
+  closeDrawer();
+  openSearch();
+});
 overlay.addEventListener("click", closeDrawer);
 document
   .querySelectorAll("[data-close-drawer]")
   .forEach((button) => button.addEventListener("click", closeDrawer));
 $("new-chat").addEventListener("click", newChat);
+$("drawer-progress").addEventListener("click", openProgress);
+
+function startRename(id) {
+  const row = $("recent-list").querySelector(`[data-unit-row="${id}"]`);
+  const name = row?.querySelector(".recent-name");
+  if (!name) return;
+  const unit = readUnits().find((item) => item.id === id);
+  const input = document.createElement("input");
+  input.className = "recent-rename-input";
+  input.value = unitTitle(unit);
+  input.maxLength = 60;
+  name.replaceWith(input);
+  input.focus();
+  input.select();
+  let finished = false;
+  const finish = (save) => {
+    if (finished) return;
+    finished = true;
+    if (save) renameUnit(id, input.value.trim());
+    else renderRecent();
+  };
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      finish(true);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      finish(false);
+    }
+  });
+  input.addEventListener("blur", () => finish(true));
+  input.addEventListener("click", (event) => event.stopPropagation());
+}
+
 $("recent-list").addEventListener("click", (event) => {
+  const rename = event.target.closest("[data-rename-unit]");
+  if (rename) return startRename(rename.dataset.renameUnit);
+  const remove = event.target.closest("[data-delete-unit]");
+  if (remove) return deleteUnit(remove.dataset.deleteUnit);
   const button = event.target.closest("[data-unit]");
   if (button) switchUnit(button.dataset.unit);
 });
@@ -759,11 +1178,21 @@ $("export-md").addEventListener("click", () => download("md"));
 document.querySelectorAll("[data-close-dialog]").forEach((button) => {
   button.addEventListener("click", () => button.closest("dialog")?.close());
 });
-for (const dialog of [searchDialog, materialDialog]) {
+for (const dialog of [searchDialog, materialDialog, progressDialog]) {
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
   });
 }
+
+scrollBottom.addEventListener("click", () =>
+  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }),
+);
+window.addEventListener("scroll", () => {
+  const scrolledUp =
+    !chatView.hidden &&
+    window.scrollY + window.innerHeight < document.body.scrollHeight - 260;
+  scrollBottom.hidden = !scrolledUp;
+});
 
 document.addEventListener("keydown", (event) => {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
