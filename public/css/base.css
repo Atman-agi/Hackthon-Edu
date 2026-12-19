@@ -250,23 +250,14 @@ svg {
 }
 .mode-button {
   height: 32px;
-  gap: 2px;
-  padding: 0 4px 0 7px;
+  padding: 0 7px;
   color: #d5d4d2;
   font-size: 13px;
   font-weight: 500;
+  letter-spacing: 0.01em;
   border-radius: 8px;
-}
-.mode-button:hover {
-  background: #ffffff0a;
-}
-.mode-button span {
-  display: grid;
-  color: #a9a8a6;
-}
-.mode-button svg {
-  width: 11px;
-  height: 11px;
+  cursor: default;
+  user-select: none;
 }
 .pending-files {
   display: flex;
@@ -340,22 +331,6 @@ svg {
 }
 .msg-row.from-assistant {
   align-items: flex-start;
-}
-.assistant-mark {
-  width: 27px;
-  height: 27px;
-  border-radius: 9px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  color: white;
-  margin-top: 2px;
-  background: linear-gradient(140deg, #6e7fff 0, #5e62f4 48%, #8c62ff 100%);
-  box-shadow: 0 2px 10px #5865f233;
-}
-.assistant-mark svg {
-  width: 15px;
-  height: 15px;
 }
 .assistant-body {
   flex: 1;
@@ -627,13 +602,8 @@ svg {
   color: #aaa9a7;
   font-size: 14px;
 }
-.thinking-ring {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid #414141;
-  border-top-color: #8b7aff;
-  animation: spin 0.9s linear infinite;
+.thinking .trace-dots i {
+  background: #9b9a98;
 }
 @keyframes spin {
   to {
@@ -719,25 +689,45 @@ svg {
 .trace-step .trace-del {
   font-weight: 500;
 }
-.trace-spin {
-  width: 12px;
-  height: 12px;
+.trace-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   flex: none;
   align-self: center;
-  border-radius: 50%;
-  border: 1.5px solid #3a3a3a;
-  border-top-color: #9b9a98;
-  animation: spin 0.9s linear infinite;
+  padding-left: 2px;
 }
-.trace-head-spin {
-  margin-left: 2px;
+.trace-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #9b9a98;
+  animation: trace-dot 1.2s ease-in-out infinite;
+}
+.trace-dots i:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.trace-dots i:nth-child(3) {
+  animation-delay: 0.32s;
+}
+@keyframes trace-dot {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.35;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
 }
 .result-block {
-  margin: -4px 0 0 39px;
+  margin: -4px 0 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: calc(100% - 39px);
+  width: 100%;
 }
 .result-label {
   display: flex;
@@ -1001,11 +991,11 @@ svg {
 .recent-actions {
   display: flex;
   align-items: center;
-  gap: 1px;
-  padding-right: 6px;
+  gap: 4px;
+  padding-right: 8px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.15s;
+  transition: opacity 0.18s ease;
 }
 .recent-item:hover .recent-actions,
 .recent-item.active .recent-actions,
@@ -1014,21 +1004,38 @@ svg {
   pointer-events: auto;
 }
 .recent-action {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  color: #a5a4a2;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border: 1px solid #3d3d3d;
+  background: #303030;
+  color: #b9b8b6;
+  box-shadow: 0 1px 2px #00000026;
   transition:
     background 0.15s,
-    color 0.15s;
+    border-color 0.15s,
+    color 0.15s,
+    transform 0.15s;
 }
 .recent-action:hover {
-  background: #4b4b4b;
+  background: #3b3b3b;
+  border-color: #4d4d4d;
   color: #fff;
+  transform: translateY(-1px);
+}
+.recent-action[data-rename-unit]:hover {
+  background: #2b3552;
+  border-color: #46578a;
+  color: #bdcaff;
+}
+.recent-action[data-delete-unit]:hover {
+  background: #42262a;
+  border-color: #6c363d;
+  color: #ff9c92;
 }
 .recent-action svg {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
 }
 .recent-rename-input {
   width: 100%;
@@ -1645,9 +1652,6 @@ dialog.dark-dialog::backdrop {
   .landing h1 {
     font-size: 26px;
     margin-bottom: 22px;
-  }
-  .mode-button {
-    display: none;
   }
   .composer {
     padding-left: 9px;

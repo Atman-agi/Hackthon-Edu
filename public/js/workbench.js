@@ -325,12 +325,15 @@ function formatDuration(ms) {
   return `${Math.floor(minutes / 60)}小时${minutes % 60}分`;
 }
 
+const traceDots =
+  '<span class="trace-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+
 function renderTraceStep(step) {
   const added = step.added ? `<span class="trace-add">+${step.added}</span>` : "";
   const removed = step.removed
     ? `<span class="trace-del">−${step.removed}</span>`
     : "";
-  return `<div class="trace-step ${e(step.status || "done")}"${step.detail ? ` title="${e(step.detail)}"` : ""}><span class="trace-step-label">${e(step.verb)} ${e(step.label)}</span>${added}${removed}${step.status === "running" ? '<span class="trace-spin" aria-hidden="true"></span>' : ""}</div>`;
+  return `<div class="trace-step ${e(step.status || "done")}"${step.detail ? ` title="${e(step.detail)}"` : ""}><span class="trace-step-label">${e(step.verb)} ${e(step.label)}</span>${added}${removed}${step.status === "running" ? traceDots : ""}</div>`;
 }
 
 function renderTrace(steps, options = {}) {
@@ -344,7 +347,7 @@ function renderTrace(steps, options = {}) {
   const removed = steps.reduce((sum, step) => sum + (step.removed || 0), 0);
   const elapsed = running ? Math.max(0, Date.now() - startedAt) : durationMs;
   const diff = `${added ? `<span class="trace-add">+${added}</span>` : ""}${removed ? `<span class="trace-del">−${removed}</span>` : ""}`;
-  return `<div class="trace${collapsed ? " collapsed" : ""}" data-trace><button type="button" class="trace-head" data-trace-toggle aria-expanded="${collapsed ? "false" : "true"}"><span class="trace-chevron">${icon("chevron")}</span><span class="trace-title"><span data-trace-label>${running ? "思考中" : "思考了"}</span> <span data-trace-time>${e(formatDuration(elapsed))}</span></span>${diff ? `<span class="trace-diff">${diff}</span>` : ""}${running ? '<span class="trace-spin trace-head-spin" aria-hidden="true"></span>' : ""}</button><div class="trace-steps">${steps.map(renderTraceStep).join("")}</div></div>`;
+  return `<div class="trace${collapsed ? " collapsed" : ""}" data-trace><button type="button" class="trace-head" data-trace-toggle aria-expanded="${collapsed ? "false" : "true"}"><span class="trace-chevron">${icon("chevron")}</span><span class="trace-title"><span data-trace-label>${running ? "思考中" : "思考了"}</span> <span data-trace-time>${e(formatDuration(elapsed))}</span></span>${diff ? `<span class="trace-diff">${diff}</span>` : ""}${running ? traceDots : ""}</button><div class="trace-steps">${steps.map(renderTraceStep).join("")}</div></div>`;
 }
 
 function messageHtml(message) {
@@ -366,7 +369,7 @@ function messageHtml(message) {
         )
         .join("")}</div>`
     : "";
-  return `<div class="msg-row from-assistant"><span class="assistant-mark">${icon("spark")}</span><div class="assistant-body"><div class="assistant-copy markdown">${renderMarkdown(message.content)}</div>${actions}${questions}</div></div>`;
+  return `<div class="msg-row from-assistant"><div class="assistant-body"><div class="assistant-copy markdown">${renderMarkdown(message.content)}</div>${actions}${questions}</div></div>`;
 }
 
 function renderResults() {
@@ -407,7 +410,7 @@ function renderThread(scroll = true) {
   let html = messages.map(messageHtml).join("");
   html += renderResults();
   if (lastError) {
-    html += `<div class="msg-row from-assistant"><span class="assistant-mark">${icon("spark")}</span><div class="assistant-body"><div class="assistant-copy error-copy">${e(lastError)}</div></div></div>`;
+    html += `<div class="msg-row from-assistant"><div class="assistant-body"><div class="assistant-copy error-copy">${e(lastError)}</div></div></div>`;
   }
   if (pending) {
     html += `<div class="msg-row from-user"><div class="user-bubble">${e(pending.message)}${
@@ -415,10 +418,10 @@ function renderThread(scroll = true) {
         ? `<div class="msg-attachments">${fileChips(pending.files)}</div>`
         : ""
     }</div></div>`;
-    html += `<div class="msg-row from-assistant" data-live-row><span class="assistant-mark">${icon("spark")}</span><div class="assistant-body"><div id="live-trace">${renderTrace(pending.steps, { running: true, startedAt: pending.startedAt, collapsed: pending.collapsed })}</div><div id="live-copy" class="assistant-copy markdown">${renderMarkdown(pending.reply)}</div></div></div>`;
+    html += `<div class="msg-row from-assistant" data-live-row><div class="assistant-body"><div id="live-trace">${renderTrace(pending.steps, { running: true, startedAt: pending.startedAt, collapsed: pending.collapsed })}</div><div id="live-copy" class="assistant-copy markdown">${renderMarkdown(pending.reply)}</div></div></div>`;
   }
   if (driving) {
-    html += `<div class="msg-row from-assistant"><span class="assistant-mark">${icon("spark")}</span><div class="assistant-body"><div class="thinking"><span class="thinking-ring"></span><span>Agent 正在自动推进任务…</span></div></div></div>`;
+    html += `<div class="msg-row from-assistant"><div class="assistant-body"><div class="thinking">${traceDots}<span>Agent 正在自动推进任务…</span></div></div></div>`;
   }
   thread.innerHTML = html;
   updateChatTitle();
@@ -649,7 +652,7 @@ async function loadState(options = {}) {
     chatView.hidden = false;
     landing.hidden = true;
     dock.hidden = true;
-    thread.innerHTML = `<div class="msg-row from-assistant"><span class="assistant-mark">${icon("spark")}</span><div class="assistant-body"><div class="assistant-copy">${e(error.message || "无法载入工作台，请刷新重试。")}</div></div></div>`;
+    thread.innerHTML = `<div class="msg-row from-assistant"><div class="assistant-body"><div class="assistant-copy">${e(error.message || "无法载入工作台，请刷新重试。")}</div></div></div>`;
   }
 }
 
@@ -1128,10 +1131,6 @@ $("recent-list").addEventListener("click", (event) => {
 $("drawer-materials").addEventListener("click", () => {
   closeDrawer();
   openMaterials();
-});
-$("drawer-export").addEventListener("click", () => {
-  closeDrawer();
-  download("pptx");
 });
 
 $("open-search").addEventListener("click", openSearch);
